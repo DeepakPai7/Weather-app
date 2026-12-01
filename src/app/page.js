@@ -1,69 +1,224 @@
-import Image from "next/image";
+
+"use client";
+
+import { useState } from "react";
 
 export default function Home() {
+  const [city, setCity] = useState("");
+  const [results, setResults] = useState([]);
+  const [weather, setWeather] = useState(null);
+
+  const [loading, setLoading] = useState(false);
+  const [weatherLoading, setWeatherLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function searchCity(e) {
+    e.preventDefault();
+
+    if (!city.trim()) return;
+
+    setLoading(true);
+    setError("");
+    setWeather(null);
+    setResults([]);
+
+    try {
+      const response = await fetch(
+        `/api/search?q=${encodeURIComponent(city)}`
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error?.message || "Search failed");
+      }
+
+      setResults(data);
+
+      if (data.length === 0) {
+        setError("No cities found.");
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function getWeather(item) {
+    setWeatherLoading(true);
+    setWeather(null);
+    setError("");
+
+    try {
+      const location = `${item.lat},${item.lon}`;
+
+      const response = await fetch(
+        `/api/weather?q=${encodeURIComponent(location)}`
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error?.message || "Weather fetch failed");
+      }
+
+      setWeather(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setWeatherLoading(false);
+    }
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <main className="min-h-screen bg-slate-950 text-white flex flex-col items-center p-6 md:p-10">
+
+      <h1 className="text-4xl font-bold mb-3">
+        Weather App
+      </h1>
+
+      <p className="text-slate-400 mb-8">
+        Search any city to check its weather
+      </p>
+
+      {/* Search Form */}
+
+      <form
+        onSubmit={searchCity}
+        className="flex gap-2 w-full max-w-lg"
+      >
+        <input
+          type="text"
+          placeholder="Search for a city..."
+          value={city}
+          onChange={(e) => setCity(e.target.value)}
+          className="flex-1 p-3 rounded-lg text-white outline-white"
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.js
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="bg-blue-600 px-6 rounded-lg hover:bg-blue-700 disabled:opacity-50"
+        >
+          {loading ? "Searching..." : "Search"}
+        </button>
+      </form>
+
+      {error && (
+        <p className="mt-5 text-red-400">{error}</p>
+      )}
+
+      {/* Search Results */}
+
+      <div className="mt-8 w-full max-w-lg space-y-3">
+
+        {results.map((item) => (
+          <button
+            key={`${item.lat}-${item.lon}`}
+            onClick={() => getWeather(item)}
+            className="bg-slate-800 p-4 rounded-lg w-full text-left hover:bg-slate-700 transition"
+          >
+            <h2 className="text-lg font-semibold">
+              {item.name}
+            </h2>
+
+            <p className="text-slate-400 text-sm">
+              {item.region}, {item.country}
+            </p>
+          </button>
+        ))}
+
+      </div>
+
+      {/* Weather Loading */}
+
+      {weatherLoading && (
+        <p className="mt-8 text-blue-400">
+          Fetching weather...
+        </p>
+      )}
+
+      {/* Weather Details */}
+
+      {weather && (
+        <div className="mt-10 bg-slate-800 rounded-2xl p-6 w-full max-w-lg">
+
+          <h2 className="text-2xl font-bold">
+            {weather.location.name}
+          </h2>
+
+          <p className="text-slate-400">
+            {weather.location.region}, {weather.location.country}
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+
+          <div className="flex items-center justify-between mt-6">
+
+            <div>
+              <h1 className="text-6xl font-bold">
+                {weather.current.temp_c}°C
+              </h1>
+
+              <p className="text-slate-300 mt-2">
+                {weather.current.condition.text}
+              </p>
+            </div>
+
+            <img
+              src={`https:${weather.current.condition.icon}`}
+              alt={weather.current.condition.text}
+              className="w-24 h-24"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+          </div>
+
+          <div className="grid grid-cols-2 gap-4 mt-8">
+
+            <div className="bg-slate-700 p-4 rounded-xl">
+              <p className="text-slate-400 text-sm">
+                Humidity
+              </p>
+              <h3 className="text-xl font-semibold">
+                {weather.current.humidity}%
+              </h3>
+            </div>
+
+            <div className="bg-slate-700 p-4 rounded-xl">
+              <p className="text-slate-400 text-sm">
+                Wind Speed
+              </p>
+              <h3 className="text-xl font-semibold">
+                {weather.current.wind_kph} km/h
+              </h3>
+            </div>
+
+            <div className="bg-slate-700 p-4 rounded-xl">
+              <p className="text-slate-400 text-sm">
+                Feels Like
+              </p>
+              <h3 className="text-xl font-semibold">
+                {weather.current.feelslike_c}°C
+              </h3>
+            </div>
+
+            <div className="bg-slate-700 p-4 rounded-xl">
+              <p className="text-slate-400 text-sm">
+                UV Index
+              </p>
+              <h3 className="text-xl font-semibold">
+                {weather.current.uv}
+              </h3>
+            </div>
+
+          </div>
+
+          <p className="text-xs text-slate-500 mt-6">
+            Last updated: {weather.current.last_updated}
+          </p>
+
         </div>
-      </main>
-    </div>
+      )}
+
+    </main>
   );
 }
